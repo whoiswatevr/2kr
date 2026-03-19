@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Контрольная работа №2</title>
+    <style>
+        body { font-family: sans-serif; padding: 30px; line-height: 1.5; }
+        .container { max-width: 600px; margin: 0 auto; border: 1px solid #ccc; padding: 20px; border-radius: 5px; }
+        input, select, button { display: block; width: 100%; margin: 10px 0; padding: 10px; }
+        .product-item { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding: 10px 0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="auth-form">
+            <h2 id="form-title">Регистрация</h2>
+            <input type="text" id="login-input" placeholder="Логин">
+            <input type="password" id="pass-input" placeholder="Пароль">
+            <select id="role-input">
+                <option value="user">Пользователь</option>
+                <option value="seller">Продавец</option>
+                <option value="admin">Администратор</option>
+            </select>
+            <button onclick="authAction()">Выполнить</button>
+            <button onclick="switchMode()" style="background: #eee;">Сменить режим (Вход)</button>
+        </div>
+
+        <div id="app-content" class="hidden">
+            <p>Вы вошли как: <b id="me-name"></b> | Роль: <span id="me-role"></span></p>
+            <button onclick="logout()" style="background: #fdd;">Выйти</button>
+            
+            <div id="admin-panel" class="hidden">
+                <hr>
+                <h3>Управление товарами</h3>
+                <input type="text" id="new-p-name" placeholder="Название">
+                <input type="number" id="new-p-price" placeholder="Цена" min="1" onkeypress="preventSymbols(event)">
+                <button onclick="createProduct()">Создать товар</button>
+            </div>
+        </div>
+
+        <hr>
+        <h3>Каталог</h3>
+        <div id="product-list"></div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
