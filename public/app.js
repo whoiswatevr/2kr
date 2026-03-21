@@ -1,123 +1,97 @@
-let isLoginMode = false;
+async function auth(isLogin) {
+    const username = document.getElementById('u').value;
+    const password = document.getElementById('p').value;
+    const role = document.getElementById('r').value;
 
-function switchMode() {
-    isLoginMode = !isLoginMode;
-    document.getElementById('form-title').innerText = isLoginMode ? 'Вход' : 'Регистрация';
-    document.getElementById('role-input').style.display = isLoginMode ? 'none' : 'block';
-}
-
-// Авторизация и регистрация
-async function authAction() {
-    const username = document.getElementById('login-input').value;
-    const password = document.getElementById('pass-input').value;
-    const role = document.getElementById('role-input').value;
-
-    const endpoint = isLoginMode ? '/api/auth/login' : '/api/auth/register';
-    const response = await fetch(endpoint, {
+    const res = await fetch(isLogin ? '/api/auth/login' : '/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password, role })
     });
 
-    const result = await response.json();
-    if (isLoginMode && result.accessToken) {
-        localStorage.setItem('token', result.accessToken); // Хранение токена (Пр №10)
-        location.reload();
-    } else {
-        alert(result.message || result.error || "Операция выполнена");
-    }
+    const data = await res.json();
+    if (res.ok) {
+        if (isLogin) {
+            localStorage.setItem('token', data.accessToken);
+            location.reload();
+        } else alert("Успех! Теперь войдите");
+    } else alert(data.error || "Ошибка");
 }
 
-// Загрузка данных приложения
-async function initApp() {
+async function load() {
     const token = localStorage.getItem('token');
     if (!token) return;
 
-    // Запрос данных пользователя по токену
-    const res = await fetch('/api/auth/me', {
-        headers: { 'Authorization': `Bearer ${token}` }
-    });
-    
-    if (res.ok) {
-        const user = await res.json();
-        document.getElementById('auth-form').className = 'hidden';
-        document.getElementById('app-content').classList.remove('hidden');
-        document.getElementById('me-name').innerText = user.name;
-        document.getElementById('me-role').innerText = user.role;
+    const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
+    if (!meRes.ok) return;
+    const me = await meRes.json();
 
-        // Показ панели управления для персонала
-        if (user.role === 'admin' || user.role === 'seller') {
-            document.getElementById('admin-panel').classList.remove('hidden');
-        }
+    document.getElementById('auth-box').style.display = 'none';
+    document.getElementById('main-content').classList.remove('hidden');
+    document.getElementById('my-name').innerText = me.name;
+    document.getElementById('my-role').innerText = me.role;
+
+    if (me.role === 'admin') {
+        document.getElementById('admin-panel').classList.remove('hidden');
+        renderUsers();
     }
-    loadProducts();
+    if (me.role === 'admin' || me.role === 'seller') {
+        document.getElementById('seller-panel').classList.remove('hidden');
+    }
+    loadProducts(me.role);
 }
 
-async function loadProducts() {
+async function loadProducts(role) {
     const res = await fetch('/api/products');
-    const items = await res.json();
-    const container = document.getElementById('product-list');
-    container.innerHTML = '';
-
-    // Получаем текущий токен для проверки прав на удаление
-    const token = localStorage.getItem('token');
-    let currentUser = null;
-    if (token) {
-        const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
-        if (meRes.ok) currentUser = await meRes.json();
-    }
-
-    items.forEach(item => {
-        const div = document.createElement('div');
-        div.className = 'product-item';
-        div.innerHTML = `<span>${item.name} — ${item.price} руб.</span>`;
-        
-        // Кнопка удаления только для админа (Пр №11)
-        if (currentUser?.role === 'admin') {
-            const delBtn = document.createElement('button');
-            delBtn.innerText = 'Удалить';
-            delBtn.style.width = 'auto';
-            delBtn.onclick = () => deleteItem(item.id);
-            div.appendChild(delBtn);
-        }
-        container.appendChild(div);
-    });
+    const data = await res.json();
+    const div = document.getElementById('products');
+    div.innerHTML = data.map(p => `
+        <div class="p-card">
+            <img src="${p.img || 'https://via.placeholder.com/150'}">
+            <h4>${p.name}</h4>
+            <p>${p.price} ₽</p>
+            ${role === 'admin' ? `<button class="btn-red" onclick="delProduct(${p.id})">Удалить</button>` : ''}
+        </div>`).join('');
 }
 
-async function createProduct() {
-    const name = document.getElementById('new-p-name').value;
-    const price = document.getElementById('new-p-price').value;
+async function addProduct() {
+    const name = document.getElementById('pn').value;
+    const price = document.getElementById('pp').value;
+    const img = document.getElementById('pi').value;
     await fetch('/api/products', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({ name, price })
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ name, price, img })
     });
-    loadProducts();
-}
-
-async function deleteItem(id) {
-    await fetch(`/api/products/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-    });
-    loadProducts();
-}
-
-function logout() {
-    localStorage.clear();
     location.reload();
 }
 
-initApp();
-// Функция запрета ввода минуса, плюса и первого нуля (валидация)
-function preventSymbols(e) {
-    if (['-', '+', '.', ','].includes(e.key)) {
-        e.preventDefault();
-    }
-    if (e.key === '0' && e.target.value.length === 0) {
-        e.preventDefault();
-    }
+async function delProduct(id) {
+    await fetch(`/api/products/${id}`, { 
+        method: 'DELETE', 
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } 
+    });
+    location.reload();
 }
+
+async function renderUsers() {
+    const res = await fetch('/api/admin/users', { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } });
+    const users = await res.json();
+    document.getElementById('users-list').innerHTML = users.filter(u => u.username !== 'admin').map(u => `
+        <div class="user-row">
+            <span style="${u.isBanned ? 'color:red' : ''}">${u.username} (${u.role})</span>
+            <button style="width:auto" onclick="toggleBan('${u.id}')">${u.isBanned ? 'Разбанить' : 'Бан'}</button>
+        </div>`).join('');
+}
+
+async function toggleBan(id) {
+    await fetch(`/api/admin/users/${id}/ban`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } });
+    renderUsers();
+}
+
+function preventSymbols(e) {
+    if (['-', '+', '.', ','].includes(e.key)) e.preventDefault();
+    if (e.key === '0' && e.target.value.length === 0) e.preventDefault();
+}
+
+load();
